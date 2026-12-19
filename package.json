@@ -1,0 +1,51 @@
+{
+  "name": "restaurant-saas",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Multi-tenant restaurant management SaaS platform (modular monolith)",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c cyan,yellow \"npm run dev:api\" \"npm run dev:web\"",
+    "dev:api": "npm run dev --workspace=@restaurant-saas/api",
+    "dev:web": "npm run dev --workspace=@restaurant-saas/web",
+    "build": "npm run build --workspace=@restaurant-saas/shared && npm run build --workspace=@restaurant-saas/api && npm run build --workspace=@restaurant-saas/web",
+    "build:shared": "npm run build --workspace=@restaurant-saas/shared",
+    "build:api": "npm run build --workspace=@restaurant-saas/api",
+    "build:web": "npm run build --workspace=@restaurant-saas/web",
+    "typecheck": "npm run typecheck --workspace=@restaurant-saas/shared && npm run typecheck --workspace=@restaurant-saas/api && npm run typecheck --workspace=@restaurant-saas/web",
+    "test": "npm run test:api && npm run test:web",
+    "test:api": "npm run test --workspace=@restaurant-saas/api",
+    "test:web": "npm run test --workspace=@restaurant-saas/web",
+    "lint": "eslint .",
+    "format": "prettier --write \"**/*.{ts,tsx,js,mjs,cjs,json,md,css}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,cjs,json,md,css}\"",
+    "prisma:generate": "npx prisma generate --schema=prisma/schema.prisma",
+    "prisma:migrate": "npx prisma migrate dev --schema=prisma/schema.prisma",
+    "prisma:migrate:deploy": "npx prisma migrate deploy --schema=prisma/schema.prisma",
+    "prisma:seed": "npx prisma db seed",
+    "prisma:studio": "npx prisma studio --schema=prisma/schema.prisma"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "concurrently": "^9.1.2",
+    "eslint": "^9.22.0",
+    "eslint-config-prettier": "^10.1.1",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-refresh": "^0.4.19",
+    "globals": "^16.0.0",
+    "prettier": "^3.5.3",
+    "prisma": "^6.19.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.26.1"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.0"
+  }
+}

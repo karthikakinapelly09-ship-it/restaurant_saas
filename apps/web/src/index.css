@@ -1,0 +1,41 @@
+@import 'tailwindcss';
+
+/*
+ * Warm restaurant-inspired design tokens.
+ * Semantic CSS variables allow future per-restaurant theme overrides.
+ */
+:root {
+  --brand-primary: #c24d2c;
+  --brand-primary-hover: #a63d1f;
+  --brand-primary-soft: #f7e6df;
+  --brand-secondary: #b7791f;
+  --brand-secondary-soft: #fef3c7;
+  --status-forest: #1f6f4a;
+  --status-forest-soft: #e6f4ec;
+  --status-crimson: #b42318;
+  --status-crimson-soft: #fdecea;
+  --surface-cream: #faf7f2;
+  --surface-card: #ffffff;
+  --surface-muted: #f2ece2;
+  --border-warm: #e4dacb;
+  --text-charcoal: #1f2421;
+  --text-muted: #5c615d;
+}
+
+@theme {
+  --color-cream: var(--surface-cream);
+  --color-card: var(--surface-card);
+  --color-muted-surface: var(--surface-muted);
+  --color-warm-border: var(--border-warm);
+  --color-charcoal: var(--text-charcoal);
+  --color-muted-ink: var(--text-muted);
+  --color-terracotta: var(--brand-primary);
+  --color-terracotta-hover: var(--brand-primary-hover);
+  --color-terracotta-soft: var(--brand-primary-soft);
+  --color-amber-gold: var(--brand-secondary);
+  --color-amber-soft: var(--brand-secondary-soft);
+  --color-forest: var(--status-forest);
+  --color-forest-soft: var(--status-forest-soft);
+  --color-crimson: var(--status-crimson);
+  --color-crimson-soft: var(--status-crimson-soft);
+}
