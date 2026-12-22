@@ -119,3 +119,39 @@ export async function deleteMenuItemApi(itemId: string): Promise<void> {
     },
   );
 }
+
+export interface UploadMenuImageResponse {
+  imageUrl: string;
+  relativePath: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Failed to read image file'));
+      }
+    };
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function uploadMenuImageApi(file: File): Promise<UploadMenuImageResponse> {
+  const dataBase64 = await readFileAsDataUrl(file);
+  return apiRequest<UploadMenuImageResponse>(`${API_ROUTES.MENU}/images/upload`, {
+    method: 'POST',
+    body: {
+      fileName: file.name,
+      mimeType: file.type,
+      dataBase64,
+    },
+    useStaffToken: true,
+  });
+}

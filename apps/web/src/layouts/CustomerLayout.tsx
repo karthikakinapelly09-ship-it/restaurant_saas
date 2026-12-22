@@ -28,13 +28,13 @@ export function CustomerLayout() {
               <p className="truncate text-xs text-muted-ink">
                 {menuData?.table?.tableNumber
                   ? `Table ${menuData.table.tableNumber}`
-                  : 'Digital Table Ordering'}
+                  : 'Table Ordering'}
               </p>
             </div>
           </div>
 
           <Link to="/" className="shrink-0 text-xs font-medium text-muted-ink hover:text-charcoal">
-            Switch Portal
+            Home
           </Link>
         </div>
       </header>

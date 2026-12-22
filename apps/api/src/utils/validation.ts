@@ -17,6 +17,16 @@ export function nullableTrimmedString(minLength: number, maxLength: number) {
   );
 }
 
+function isSafeMenuAssetPath(val: string): boolean {
+  if (!val.startsWith('/images/') && !val.startsWith('/uploads/')) {
+    return false;
+  }
+  if (val.startsWith('//') || val.includes('\\') || val.includes('..')) {
+    return false;
+  }
+  return /^\/(images|uploads)\/[a-zA-Z0-9/_\-.]+$/.test(val);
+}
+
 export function nullableHttpUrlSchema(maxLength = 500) {
   return z.preprocess(
     emptyStringToNull,
@@ -25,6 +35,9 @@ export function nullableHttpUrlSchema(maxLength = 500) {
       .max(maxLength)
       .refine(
         (val) => {
+          if (isSafeMenuAssetPath(val)) {
+            return true;
+          }
           try {
             const parsed = new URL(val);
             return parsed.protocol === 'http:' || parsed.protocol === 'https:';
@@ -32,7 +45,7 @@ export function nullableHttpUrlSchema(maxLength = 500) {
             return false;
           }
         },
-        { message: 'URL must be a valid http or https URL' },
+        { message: 'URL must be a valid http/https URL or /images/ asset path' },
       )
       .nullable()
       .optional(),

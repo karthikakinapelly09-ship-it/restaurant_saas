@@ -6,7 +6,9 @@ import type {
   CreateItemBodyInput,
   UpdateCategoryBodyInput,
   UpdateItemBodyInput,
+  UploadMenuImageBodyInput,
 } from './menu.schema.js';
+import { saveRestaurantMenuImage } from './menuImageStorage.js';
 import {
   createMenuCategory,
   createMenuItem,
@@ -100,6 +102,38 @@ export async function updateItemAvailabilityHandler(req: Request, res: Response)
   const data = await updateMenuItemAvailability(restaurantId, itemId, isAvailable);
   const payload: ApiSuccessResponse<MenuItemDto> = { success: true, data };
   res.status(200).json(payload);
+}
+
+export async function uploadMenuImageHandler(req: Request, res: Response): Promise<void> {
+  const { restaurantId } = getAuthContext(req);
+  const body = req.body as UploadMenuImageBodyInput;
+  const saved = await saveRestaurantMenuImage({
+    restaurantId,
+    fileName: body.fileName,
+    mimeType: body.mimeType,
+    dataBase64: body.dataBase64,
+  });
+
+  const host = req.get('host');
+  const imageUrl = host ? `${req.protocol}://${host}${saved.relativePath}` : saved.relativePath;
+
+  const payload: ApiSuccessResponse<{
+    imageUrl: string;
+    relativePath: string;
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+  }> = {
+    success: true,
+    data: {
+      imageUrl,
+      relativePath: saved.relativePath,
+      fileName: saved.fileName,
+      mimeType: saved.mimeType,
+      sizeBytes: saved.sizeBytes,
+    },
+  };
+  res.status(201).json(payload);
 }
 
 export async function deleteItemHandler(req: Request, res: Response): Promise<void> {

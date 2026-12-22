@@ -181,8 +181,8 @@ export function CustomerOrderPage() {
   if (!orderId || !session) {
     return (
       <ErrorState
-        title="Order access token unavailable"
-        message="Customer order tracking requires an ephemeral access token created when placing an order on this device."
+        title="Order tracking unavailable on this device"
+        message="For your privacy, live order tracking is only available on the device used to place the order."
         action={
           <Link to="/">
             <Button variant="outline">Return Home</Button>
@@ -318,8 +318,7 @@ export function CustomerOrderPage() {
           <div>
             <h2 className="text-base font-semibold text-charcoal">Payment Status</h2>
             <p className="mt-0.5 text-xs text-muted-ink">
-              Method: {PAYMENT_METHOD_LABELS[order.paymentMethod]} (tracked independently from
-              kitchen preparation)
+              Method: {PAYMENT_METHOD_LABELS[order.paymentMethod]}
             </p>
           </div>
           <PaymentStatusBadge status={order.paymentStatus} />

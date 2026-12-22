@@ -5,6 +5,8 @@ import {
   PaymentStatus,
   STAFF_ROLE_LABELS,
   StaffRole,
+  WAITER_REQUEST_STATUS_LABELS,
+  WaiterRequestStatus,
 } from '@restaurant-saas/shared';
 import { cn } from '../../utils/format';
 
@@ -64,4 +66,16 @@ export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
 
 export function StaffRoleBadge({ role }: { role: StaffRole }) {
   return <StatusBadge label={STAFF_ROLE_LABELS[role]} tone="neutral" />;
+}
+
+const WAITER_REQUEST_TONES: Record<WaiterRequestStatus, BadgeTone> = {
+  [WaiterRequestStatus.PENDING]: 'terracotta',
+  [WaiterRequestStatus.ACKNOWLEDGED]: 'amber',
+  [WaiterRequestStatus.RESOLVED]: 'forest',
+};
+
+export function WaiterRequestStatusBadge({ status }: { status: WaiterRequestStatus }) {
+  return (
+    <StatusBadge label={WAITER_REQUEST_STATUS_LABELS[status]} tone={WAITER_REQUEST_TONES[status]} />
+  );
 }

@@ -1,6 +1,7 @@
 import type { MenuCategoryDto, MenuItemDto } from '@restaurant-saas/shared';
-import { Edit2, Plus, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Edit2, Plus, Trash2, Upload } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { MenuItemImage } from '../components/MenuItemImage';
 import { Button } from '../components/ui/Button';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { Input, Textarea } from '../components/ui/Input';
@@ -19,6 +20,7 @@ import {
   toggleMenuItemAvailabilityApi,
   updateCategoryApi,
   updateMenuItemApi,
+  uploadMenuImageApi,
 } from '../services/menuService';
 import { cn, formatCurrency } from '../utils/format';
 
@@ -55,6 +57,7 @@ export function AdminMenuPage() {
   const [itemIsVeg, setItemIsVeg] = useState(true);
   const [itemIsAvailable, setItemIsAvailable] = useState(true);
   const [savingItem, setSavingItem] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [itemFormError, setItemFormError] = useState<string | null>(null);
   const [deletingItem, setDeletingItem] = useState<MenuItemDto | null>(null);
   const [togglingItemId, setTogglingItemId] = useState<string | null>(null);
@@ -226,6 +229,40 @@ export function AdminMenuPage() {
     }
   };
 
+  const handleUploadItemImage = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) {
+      return;
+    }
+
+    if (!['image/webp', 'image/jpeg', 'image/png'].includes(file.type)) {
+      setItemFormError('Please select a WebP, JPEG, or PNG image.');
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setItemFormError('Image file must be 2 MB or smaller.');
+      return;
+    }
+
+    setUploadingImage(true);
+    setItemFormError(null);
+    try {
+      const uploaded = await uploadMenuImageApi(file);
+      setItemImageUrl(uploaded.relativePath);
+      notify({
+        tone: 'success',
+        title: 'Image uploaded',
+        message: 'Save the menu item to apply the new dish photo.',
+      });
+    } catch (err) {
+      setItemFormError(err instanceof ApiClientError ? err.message : 'Unable to upload image.');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
   const handleToggleAvailability = async (item: MenuItemDto) => {
     setTogglingItemId(item.id);
     try {
@@ -286,7 +323,7 @@ export function AdminMenuPage() {
         <div>
           <h1 className="text-2xl font-semibold text-charcoal">Menu Management</h1>
           <p className="text-sm text-muted-ink">
-            Manage menu categories, dish pricing, images, and availability in PostgreSQL.
+            Manage menu categories, dish pricing, photos, and availability.
           </p>
         </div>
 
@@ -403,12 +440,17 @@ export function AdminMenuPage() {
                 {filteredItems.map((item) => (
                   <tr key={item.id} className="hover:bg-cream/50">
                     <td className="px-4 py-3.5">
-                      <p className="font-semibold text-charcoal">{item.name}</p>
-                      {item.description ? (
-                        <p className="max-w-xs truncate text-xs text-muted-ink">
-                          {item.description}
-                        </p>
-                      ) : null}
+                      <div className="flex items-center gap-3">
+                        <MenuItemImage src={item.imageUrl} alt={item.name} variant="thumb" />
+                        <div className="min-w-0">
+                          <p className="font-semibold text-charcoal">{item.name}</p>
+                          {item.description ? (
+                            <p className="max-w-xs truncate text-xs text-muted-ink">
+                              {item.description}
+                            </p>
+                          ) : null}
+                        </div>
+                      </div>
                     </td>
                     <td className="px-4 py-3.5 text-muted-ink">
                       {categoryMap.get(item.categoryId) ?? '—'}
@@ -572,13 +614,44 @@ export function AdminMenuPage() {
             onChange={(e) => setItemDescription(e.target.value)}
           />
 
-          <Input
-            label="Image URL (optional)"
-            type="url"
-            placeholder="https://example.com/dish.jpg"
-            value={itemImageUrl}
-            onChange={(e) => setItemImageUrl(e.target.value)}
-          />
+          <div className="space-y-2">
+            <div className="flex items-end gap-3">
+              <MenuItemImage
+                src={itemImageUrl.trim() || null}
+                alt={itemName.trim() || 'Menu item preview'}
+                variant="thumb"
+              />
+              <div className="min-w-0 flex-1">
+                <Input
+                  label="Image URL (optional)"
+                  type="text"
+                  placeholder="/images/menu/... or https://..."
+                  value={itemImageUrl}
+                  onChange={(e) => setItemImageUrl(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-warm-border bg-card px-3 py-1.5 text-xs font-medium text-charcoal hover:bg-muted-surface">
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{uploadingImage ? 'Uploading...' : 'Upload Image'}</span>
+                <input
+                  type="file"
+                  accept="image/webp,image/jpeg,image/png"
+                  disabled={uploadingImage}
+                  onChange={(e) => void handleUploadItemImage(e)}
+                  className="sr-only"
+                />
+              </label>
+
+              {itemImageUrl.trim() ? (
+                <Button type="button" size="sm" variant="ghost" onClick={() => setItemImageUrl('')}>
+                  Clear Image
+                </Button>
+              ) : null}
+            </div>
+          </div>
 
           <div className="flex flex-wrap gap-6">
             <label className="flex items-center gap-2 text-sm text-charcoal">

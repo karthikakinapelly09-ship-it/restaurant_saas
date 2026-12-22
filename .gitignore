@@ -23,6 +23,9 @@ logs/
 *.log
 npm-debug.log*
 
+# Local menu upload directory
+apps/api/uploads/
+
 # OS & Editor
 .DS_Store
 Thumbs.db

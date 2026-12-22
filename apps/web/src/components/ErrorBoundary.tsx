@@ -19,7 +19,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return {
       hasError: true,
-      message: error.message || 'An unexpected application error occurred.',
+      message: error.message || 'Please refresh or return to the home page.',
     };
   }
 
@@ -33,9 +33,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         <div className="flex min-h-screen items-center justify-center bg-cream p-6 text-charcoal">
           <div className="w-full max-w-md rounded-2xl border border-warm-border bg-card p-8 text-center">
             <p className="text-xs font-semibold uppercase tracking-wider text-crimson">
-              Application Error
+              Unexpected Issue
             </p>
-            <h1 className="mt-2 text-xl font-semibold text-charcoal">Unable to render screen</h1>
+            <h1 className="mt-2 text-xl font-semibold text-charcoal">Something went wrong</h1>
             <p className="mt-2 text-sm text-muted-ink">{this.state.message}</p>
             <Button
               className="mt-6"

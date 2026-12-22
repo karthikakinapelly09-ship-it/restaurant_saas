@@ -1,6 +1,7 @@
 import type { MenuItemDto } from '@restaurant-saas/shared';
 import { Clock, Minus, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { MenuItemImage } from '../components/MenuItemImage';
 import { Button } from '../components/ui/Button';
 import { Textarea } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
@@ -43,13 +44,7 @@ export function ItemDetailModal({
   return (
     <Modal open={Boolean(item)} onClose={onClose} title={item.name} maxWidthClass="max-w-md">
       <div className="space-y-4">
-        {item.imageUrl ? (
-          <img
-            src={item.imageUrl}
-            alt={item.name}
-            className="h-44 w-full rounded-xl border border-warm-border object-cover"
-          />
-        ) : null}
+        <MenuItemImage src={item.imageUrl} alt={item.name} variant="modal" />
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">

@@ -17,7 +17,7 @@ export function AdminStaffPage() {
       {staff ? (
         <section className="rounded-2xl border border-warm-border bg-card p-6">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-ink">
-            Current Authenticated Account
+            Signed-In Account
           </h2>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -35,19 +35,14 @@ export function AdminStaffPage() {
             <Users className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <h2 className="text-base font-semibold text-charcoal">
-              Staff CRUD Backend API Not Yet Implemented
-            </h2>
+            <h2 className="text-base font-semibold text-charcoal">Team Management Coming Soon</h2>
             <p className="mt-1 text-sm leading-relaxed text-muted-ink">
-              The Phase 2 backend provides staff authentication (<code>/api/auth/login</code> and{' '}
-              <code>/api/auth/me</code>) and role enforcement, but does not expose{' '}
-              <code>/api/staff</code> endpoints for creating, listing, updating, or deactivating
-              staff members yet.
+              Adding, editing, or deactivating additional team accounts from this screen is not
+              available yet. You can view your active account details above.
             </p>
             <p className="mt-2 text-xs text-muted-ink">
-              Recommendation: add a dedicated tenant-scoped backend module for{' '}
-              <code>GET/POST/PATCH /api/staff</code> restricted to <code>OWNER</code> and{' '}
-              <code>ADMIN</code> roles before enabling staff management actions here.
+              Please contact your administrator if you need new team accounts added or access
+              permissions updated.
             </p>
           </div>
         </div>

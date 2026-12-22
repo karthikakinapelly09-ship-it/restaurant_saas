@@ -262,7 +262,7 @@ describe('Milestone 3.1 — Shared Frontend Foundation, Routing & Auth Guards', 
   it('protects /order/:orderId by reading ephemeral customerOrderToken from sessionStorage rather than URL', async () => {
     renderWithProviders('/order/11111111-1111-1111-1111-111111111111');
     await waitFor(() => {
-      expect(screen.getByText('Order access token unavailable')).toBeInTheDocument();
+      expect(screen.getByText('Order tracking unavailable on this device')).toBeInTheDocument();
     });
 
     cleanup();

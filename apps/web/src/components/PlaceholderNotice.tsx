@@ -33,12 +33,9 @@ export function PlaceholderNotice({
 
       <div className="mt-6 rounded-xl border border-warm-border bg-muted-surface/60 p-5">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-charcoal">
-          Phase 1 Foundation Status
+          Upcoming Features
         </h2>
-        <p className="mt-1 text-xs text-muted-ink">
-          Route shell and tenant-aware data models are ready. Full workflow arrives in upcoming
-          phases:
-        </p>
+        <p className="mt-1 text-xs text-muted-ink">Planned features for this section:</p>
         <ul className="mt-3 space-y-2 text-sm text-charcoal">
           {plannedCapabilities.map((item) => (
             <li key={item} className="flex items-start gap-2">

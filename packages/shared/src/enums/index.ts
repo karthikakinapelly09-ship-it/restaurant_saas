@@ -26,3 +26,9 @@ export enum PaymentMethod {
   CASH_AT_TABLE = 'CASH_AT_TABLE',
   UPI = 'UPI',
 }
+
+export enum WaiterRequestStatus {
+  PENDING = 'PENDING',
+  ACKNOWLEDGED = 'ACKNOWLEDGED',
+  RESOLVED = 'RESOLVED',
+}

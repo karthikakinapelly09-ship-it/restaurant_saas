@@ -4,8 +4,9 @@ import {
   SOCKET_EVENTS,
   type SocketAckResponse,
 } from '@restaurant-saas/shared';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { Socket } from 'socket.io-client';
+import { StaffRealtimeContext } from '../contexts/contextStore';
 import { createStaffSocket } from '../services/socketClient';
 
 interface UseStaffOrderSocketOptions {
@@ -26,7 +27,8 @@ export function useStaffOrderSocket({
   onOrderEvent,
   onSyncOrders,
 }: UseStaffOrderSocketOptions): UseStaffOrderSocketResult {
-  const [connected, setConnected] = useState(false);
+  const staffRealtime = useContext(StaffRealtimeContext);
+  const [standaloneConnected, setStandaloneConnected] = useState(false);
 
   const socketRef = useRef<Socket | null>(null);
   const hasConnectedOnceRef = useRef(false);
@@ -37,7 +39,30 @@ export function useStaffOrderSocket({
   onOrderEventRef.current = onOrderEvent;
   onSyncOrdersRef.current = onSyncOrders;
 
+  useEffect(() => {
+    if (!staffRealtime) {
+      return;
+    }
+
+    const unsubEvents = staffRealtime.subscribeOrderEvents((payload) => {
+      onOrderEventRef.current(payload);
+    });
+    const unsubSync = staffRealtime.subscribeSyncOrders((orders) => {
+      onSyncOrdersRef.current(orders);
+    });
+
+    return () => {
+      unsubEvents();
+      unsubSync();
+    };
+  }, [staffRealtime]);
+
   const syncNow = useCallback(() => {
+    if (staffRealtime) {
+      staffRealtime.syncOrdersNow(activeOnly);
+      return;
+    }
+
     const socket = socketRef.current;
     if (!socket || !socket.connected) {
       return;
@@ -56,11 +81,11 @@ export function useStaffOrderSocket({
         }
       },
     );
-  }, [activeOnly]);
+  }, [activeOnly, staffRealtime]);
 
   useEffect(() => {
-    if (!accessToken) {
-      setConnected(false);
+    if (staffRealtime || !accessToken) {
+      setStandaloneConnected(false);
       return;
     }
 
@@ -76,7 +101,7 @@ export function useStaffOrderSocket({
     };
 
     socket.on('connect', () => {
-      setConnected(true);
+      setStandaloneConnected(true);
       if (hasConnectedOnceRef.current) {
         socket.emit(
           SOCKET_EVENTS.SYNC_ORDERS,
@@ -96,7 +121,7 @@ export function useStaffOrderSocket({
     });
 
     socket.on('disconnect', () => {
-      setConnected(false);
+      setStandaloneConnected(false);
     });
 
     const events = [
@@ -119,9 +144,12 @@ export function useStaffOrderSocket({
       }
       socket.disconnect();
       socketRef.current = null;
-      setConnected(false);
+      setStandaloneConnected(false);
     };
-  }, [accessToken, activeOnly]);
+  }, [accessToken, activeOnly, staffRealtime]);
 
-  return { connected, syncNow };
+  return {
+    connected: staffRealtime ? staffRealtime.connected : standaloneConnected,
+    syncNow,
+  };
 }

@@ -69,7 +69,7 @@ export function StaffLoginPage({ portal }: StaffLoginPageProps) {
       setErrorMessage(
         err instanceof ApiClientError
           ? err.message
-          : 'Sign in failed. Please check your credentials and try again.',
+          : 'Invalid email or password. Please try again.',
       );
       setSubmitting(false);
     }
@@ -91,8 +91,7 @@ export function StaffLoginPage({ portal }: StaffLoginPageProps) {
         </div>
 
         <p className="mt-3 text-sm text-muted-ink">
-          Sign in with your restaurant staff credentials. Your session is isolated to your
-          restaurant.
+          Sign in with your staff account to access your restaurant.
         </p>
 
         {errorMessage ? (
@@ -106,7 +105,7 @@ export function StaffLoginPage({ portal }: StaffLoginPageProps) {
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <Input
-            label="Restaurant Slug (optional if email is unique)"
+            label="Restaurant Code (optional if email is unique)"
             name="restaurantSlug"
             placeholder="e.g. bistro-gusto"
             value={restaurantSlug}

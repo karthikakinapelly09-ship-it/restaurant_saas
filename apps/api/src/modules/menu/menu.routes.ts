@@ -14,6 +14,7 @@ import {
   updateCategoryHandler,
   updateItemAvailabilityHandler,
   updateItemHandler,
+  uploadMenuImageHandler,
 } from './menu.controller.js';
 import {
   categoryIdParamsSchema,
@@ -25,6 +26,7 @@ import {
   updateCategoryBodySchema,
   updateItemAvailabilityBodySchema,
   updateItemBodySchema,
+  uploadMenuImageBodySchema,
 } from './menu.schema.js';
 
 export const menuRouter = Router();
@@ -54,6 +56,13 @@ menuRouter.delete(
   requireRoles(StaffRole.OWNER, StaffRole.ADMIN),
   validateRequest({ params: categoryIdParamsSchema }),
   asyncHandler(deleteCategoryHandler),
+);
+
+menuRouter.post(
+  '/images/upload',
+  requireRoles(StaffRole.OWNER, StaffRole.ADMIN),
+  validateRequest({ body: uploadMenuImageBodySchema }),
+  asyncHandler(uploadMenuImageHandler),
 );
 
 menuRouter.get(

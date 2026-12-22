@@ -27,6 +27,19 @@ export function createCustomerOrderSocket(params: {
   });
 }
 
+export function createCustomerTableSocket(qrToken: string): Socket {
+  return io(getSocketBaseUrl(), {
+    auth: {
+      qrToken,
+    },
+    transports: ['websocket', 'polling'],
+    reconnection: true,
+    reconnectionAttempts: Infinity,
+    reconnectionDelay: 1000,
+    reconnectionDelayMax: 5000,
+  });
+}
+
 export function createStaffSocket(token: string): Socket {
   return io(getSocketBaseUrl(), {
     auth: { token },

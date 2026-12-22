@@ -1,10 +1,12 @@
 import { ChefHat, LogOut } from 'lucide-react';
 import { Outlet, useNavigate } from 'react-router-dom';
+import { SoundControlButton } from '../components/SoundControlButton';
 import { Button } from '../components/ui/Button';
 import { StaffRoleBadge } from '../components/ui/StatusBadge';
 import { useAuth } from '../contexts/contextStore';
+import { StaffRealtimeProvider } from '../contexts/StaffRealtimeContext';
 
-export function KitchenLayout() {
+function KitchenLayoutShell() {
   const { staff, restaurant, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -24,7 +26,8 @@ export function KitchenLayout() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <SoundControlButton variant="dark" />
             {staff ? (
               <div className="hidden items-center gap-2 sm:flex">
                 <span className="text-sm text-white/90">{staff.name}</span>
@@ -51,5 +54,13 @@ export function KitchenLayout() {
         <Outlet />
       </main>
     </div>
+  );
+}
+
+export function KitchenLayout() {
+  return (
+    <StaffRealtimeProvider>
+      <KitchenLayoutShell />
+    </StaffRealtimeProvider>
   );
 }

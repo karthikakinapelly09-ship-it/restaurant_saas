@@ -120,8 +120,7 @@ export function AdminPaymentsPage() {
         <div>
           <h1 className="text-2xl font-semibold text-charcoal">Payment Verification</h1>
           <p className="text-sm text-muted-ink">
-            Manually verify Counter, Cash at Table, and UPI payments independently from food
-            preparation status.
+            Confirm Counter, Cash at Table, and UPI payments separately from kitchen preparation.
           </p>
         </div>
 

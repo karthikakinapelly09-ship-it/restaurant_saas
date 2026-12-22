@@ -1,4 +1,10 @@
-import { OrderStatus, PaymentMethod, PaymentStatus, StaffRole } from '../enums/index.js';
+import {
+  OrderStatus,
+  PaymentMethod,
+  PaymentStatus,
+  StaffRole,
+  WaiterRequestStatus,
+} from '../enums/index.js';
 
 export interface TenantScopedEntity {
   id: string;
@@ -242,6 +248,45 @@ export interface PublicMenuByQrResponseDto {
   table: PublicTableInfoDto;
   settings: PublicRestaurantSettingsDto;
   categories: MenuCategoryWithItemsDto[];
+  activeWaiterRequest?: WaiterRequestDto | null;
+}
+
+export interface WaiterRequestStaffSummaryDto {
+  id: string;
+  name: string;
+  role: StaffRole;
+}
+
+export interface WaiterRequestDto extends TenantScopedEntity {
+  tableId: string;
+  status: WaiterRequestStatus;
+  requestedAt: string;
+  acknowledgedAt: string | null;
+  resolvedAt: string | null;
+  acknowledgedByStaffId: string | null;
+  resolvedByStaffId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  restaurant: {
+    id: string;
+    name: string;
+  };
+  table: {
+    id: string;
+    tableNumber: string;
+  };
+  acknowledgedByStaff: WaiterRequestStaffSummaryDto | null;
+  resolvedByStaff: WaiterRequestStaffSummaryDto | null;
+}
+
+export type WaiterRequestRealtimeEventName =
+  'waiter_requested' | 'waiter_acknowledged' | 'waiter_resolved';
+
+export interface WaiterRequestRealtimeEventPayload {
+  event: WaiterRequestRealtimeEventName;
+  restaurantId: string;
+  waiterRequest: WaiterRequestDto;
+  emittedAt: string;
 }
 
 export type OrderRealtimeEventName =

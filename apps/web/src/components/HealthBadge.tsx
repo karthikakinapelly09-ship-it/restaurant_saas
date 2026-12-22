@@ -8,7 +8,7 @@ export function HealthBadge() {
     return (
       <span className="inline-flex items-center gap-2 rounded-full border border-warm-border bg-muted-surface px-3 py-1 text-xs font-medium text-muted-ink">
         <Activity className="h-3.5 w-3.5 animate-pulse" />
-        Checking API...
+        Checking status...
       </span>
     );
   }
@@ -23,7 +23,7 @@ export function HealthBadge() {
           : 'inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800'
       }
       title={
-        error ?? `API: ${data?.status ?? 'unknown'} | DB: ${data?.database.status ?? 'unknown'}`
+        error || !isHealthy ? 'Service temporarily unavailable' : 'All services operating normally'
       }
     >
       <span
@@ -31,7 +31,7 @@ export function HealthBadge() {
           isHealthy ? 'h-2 w-2 rounded-full bg-emerald-600' : 'h-2 w-2 rounded-full bg-amber-500'
         }
       />
-      {isHealthy ? 'API & DB Connected' : 'API Offline / Degraded'}
+      {isHealthy ? 'System Online' : 'Service Unavailable'}
     </span>
   );
 }

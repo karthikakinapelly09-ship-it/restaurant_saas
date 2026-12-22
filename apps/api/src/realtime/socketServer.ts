@@ -7,6 +7,10 @@ import {
   SOCKET_EVENTS,
   type SocketAckResponse,
   type StaffRole,
+  type WaiterRequestDto,
+  type WaiterRequestRealtimeEventName,
+  type WaiterRequestRealtimeEventPayload,
+  WaiterRequestStatus,
 } from '@restaurant-saas/shared';
 import { Server, type Socket } from 'socket.io';
 import { z } from 'zod';
@@ -14,7 +18,12 @@ import { env } from '../config/env.js';
 import { prisma } from '../config/prisma.js';
 import { AppError } from '../utils/appError.js';
 import { verifyCustomerOrderToken, verifyStaffAccessToken } from '../utils/jwt.js';
-import { toOrderDetailDto, type OrderWithRelations } from '../utils/mappers.js';
+import {
+  toOrderDetailDto,
+  toWaiterRequestDto,
+  type OrderWithRelations,
+  type WaiterRequestWithRelations,
+} from '../utils/mappers.js';
 
 type SocketIdentity =
   | {
@@ -42,6 +51,8 @@ type AckCallback<T> = (response: SocketAckResponse<T>) => void;
 
 type ServerToClientEvents = {
   [K in OrderRealtimeEventName]: (payload: OrderRealtimeEventPayload) => void;
+} & {
+  [K in WaiterRequestRealtimeEventName]: (payload: WaiterRequestRealtimeEventPayload) => void;
 };
 
 interface ClientToServerEvents {
@@ -60,6 +71,10 @@ interface ClientToServerEvents {
   [SOCKET_EVENTS.SYNC_ORDER]: (
     payload: { orderId: string; orderToken?: string },
     ack?: AckCallback<{ order: OrderDetailDto; syncedAt: string }>,
+  ) => void;
+  [SOCKET_EVENTS.SYNC_WAITER_REQUESTS]: (
+    payload: { since?: string; activeOnly?: boolean; requestId?: string },
+    ack?: AckCallback<{ waiterRequests: WaiterRequestDto[]; syncedAt: string }>,
   ) => void;
 }
 
@@ -112,6 +127,41 @@ const syncOrderSchema = z.object({
   orderToken: z.string().trim().min(1).optional(),
 });
 
+const syncWaiterRequestsSchema = z.object({
+  since: z.string().datetime({ offset: true }).optional(),
+  activeOnly: z.boolean().optional(),
+  requestId: z.string().uuid('Invalid waiter request ID').optional(),
+});
+
+const WAITER_REQUEST_INCLUDE = {
+  restaurant: {
+    select: {
+      id: true,
+      name: true,
+    },
+  },
+  table: {
+    select: {
+      id: true,
+      tableNumber: true,
+    },
+  },
+  acknowledgedByStaff: {
+    select: {
+      id: true,
+      name: true,
+      role: true,
+    },
+  },
+  resolvedByStaff: {
+    select: {
+      id: true,
+      name: true,
+      role: true,
+    },
+  },
+};
+
 let activeIo: TypedSocketServer | null = null;
 
 export function getRestaurantRoom(restaurantId: string): string {
@@ -120,6 +170,10 @@ export function getRestaurantRoom(restaurantId: string): string {
 
 export function getOrderRoom(orderId: string): string {
   return `order:${orderId}`;
+}
+
+export function getTableWaiterRoom(restaurantId: string, tableId: string): string {
+  return `table_waiter:${restaurantId}:${tableId}`;
 }
 
 function sendAck<T>(ack: AckCallback<T> | undefined, response: SocketAckResponse<T>): void {
@@ -300,12 +354,15 @@ export function initSocketServer(httpServer: HttpServer): TypedSocketServer {
 
     if (identity.kind === 'staff') {
       void socket.join(getRestaurantRoom(identity.restaurantId));
-    } else if (identity.initialOrderId) {
-      void findAuthorizedOrder(identity, identity.initialOrderId).then((order) => {
-        if (order) {
-          void socket.join(getOrderRoom(order.id));
-        }
-      });
+    } else {
+      void socket.join(getTableWaiterRoom(identity.restaurantId, identity.tableId));
+      if (identity.initialOrderId) {
+        void findAuthorizedOrder(identity, identity.initialOrderId).then((order) => {
+          if (order) {
+            void socket.join(getOrderRoom(order.id));
+          }
+        });
+      }
     }
 
     socket.on(SOCKET_EVENTS.JOIN_RESTAURANT_ROOM, (rawPayload, ack) => {
@@ -516,6 +573,94 @@ export function initSocketServer(httpServer: HttpServer): TypedSocketServer {
           });
         });
     });
+
+    socket.on(SOCKET_EVENTS.SYNC_WAITER_REQUESTS, (rawPayload, ack) => {
+      const parsed = syncWaiterRequestsSchema.safeParse(rawPayload ?? {});
+      if (!parsed.success) {
+        sendAck(ack, {
+          ok: false,
+          error: { code: 'VALIDATION_ERROR', message: 'Invalid sync_waiter_requests payload' },
+        });
+        return;
+      }
+
+      if (identity.kind === 'customer') {
+        void socket.join(getTableWaiterRoom(identity.restaurantId, identity.tableId));
+        void prisma.waiterRequest
+          .findMany({
+            where: {
+              restaurantId: identity.restaurantId,
+              tableId: identity.tableId,
+              ...(parsed.data.requestId
+                ? { id: parsed.data.requestId }
+                : {
+                    status: {
+                      in: [WaiterRequestStatus.PENDING, WaiterRequestStatus.ACKNOWLEDGED],
+                    },
+                  }),
+            },
+            include: WAITER_REQUEST_INCLUDE,
+            orderBy: { requestedAt: 'desc' },
+            take: 1,
+          })
+          .then((requests) => {
+            sendAck(ack, {
+              ok: true,
+              data: {
+                waiterRequests: requests.map((req) =>
+                  toWaiterRequestDto(req as WaiterRequestWithRelations),
+                ),
+                syncedAt: new Date().toISOString(),
+              },
+            });
+          })
+          .catch(() => {
+            sendAck(ack, {
+              ok: false,
+              error: { code: 'INTERNAL_ERROR', message: 'Failed to synchronize waiter request' },
+            });
+          });
+        return;
+      }
+
+      const sinceDate = parsed.data.since ? new Date(parsed.data.since) : undefined;
+      void socket.join(getRestaurantRoom(identity.restaurantId));
+
+      void prisma.waiterRequest
+        .findMany({
+          where: {
+            restaurantId: identity.restaurantId,
+            ...(sinceDate ? { updatedAt: { gte: sinceDate } } : {}),
+            ...(parsed.data.activeOnly
+              ? {
+                  status: {
+                    in: [WaiterRequestStatus.PENDING, WaiterRequestStatus.ACKNOWLEDGED],
+                  },
+                }
+              : {}),
+          },
+          include: WAITER_REQUEST_INCLUDE,
+          orderBy: { requestedAt: 'desc' },
+          take: 100,
+        })
+        .then((requests) => {
+          sendAck(ack, {
+            ok: true,
+            data: {
+              waiterRequests: requests.map((req) =>
+                toWaiterRequestDto(req as WaiterRequestWithRelations),
+              ),
+              syncedAt: new Date().toISOString(),
+            },
+          });
+        })
+        .catch(() => {
+          sendAck(ack, {
+            ok: false,
+            error: { code: 'INTERNAL_ERROR', message: 'Failed to synchronize waiter requests' },
+          });
+        });
+    });
   });
 
   activeIo = io;
@@ -537,6 +682,27 @@ export function emitOrderEvent(event: OrderRealtimeEventName, order: OrderDetail
   activeIo
     .to(getRestaurantRoom(order.restaurantId))
     .to(getOrderRoom(order.id))
+    .emit(event, payload);
+}
+
+export function emitWaiterRequestEvent(
+  event: WaiterRequestRealtimeEventName,
+  waiterRequest: WaiterRequestDto,
+): void {
+  if (!activeIo) {
+    return;
+  }
+
+  const payload: WaiterRequestRealtimeEventPayload = {
+    event,
+    restaurantId: waiterRequest.restaurantId,
+    waiterRequest,
+    emittedAt: new Date().toISOString(),
+  };
+
+  activeIo
+    .to(getRestaurantRoom(waiterRequest.restaurantId))
+    .to(getTableWaiterRoom(waiterRequest.restaurantId, waiterRequest.tableId))
     .emit(event, payload);
 }
 

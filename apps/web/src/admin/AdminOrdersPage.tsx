@@ -7,7 +7,6 @@ import {
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_LABELS,
   PaymentStatus,
-  SOCKET_EVENTS,
   StaffRole,
 } from '@restaurant-saas/shared';
 import { Eye, RefreshCw, Wifi, WifiOff } from 'lucide-react';
@@ -17,7 +16,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { Modal } from '../components/ui/Modal';
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/StateViews';
 import { OrderStatusBadge, PaymentStatusBadge } from '../components/ui/StatusBadge';
-import { useAuth, useToast } from '../contexts/contextStore';
+import { useAuth, useStaffRealtime, useToast } from '../contexts/contextStore';
 import { useStaffOrderSocket } from '../hooks/useStaffOrderSocket';
 import { ApiClientError } from '../services/apiClient';
 import {
@@ -73,6 +72,7 @@ function canStaffCancelOrder(role: StaffRole | undefined, currentStatus: OrderSt
 export function AdminOrdersPage() {
   const { accessToken, restaurant, staff } = useAuth();
   const { notify } = useToast();
+  const { registerOrderIds } = useStaffRealtime();
 
   const [orders, setOrders] = useState<OrderDetailDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -90,31 +90,22 @@ export function AdminOrdersPage() {
     setError(null);
     try {
       const data = await listStaffOrdersApi({ sort: 'desc', limit: 100 });
+      registerOrderIds(data.map((o) => o.id));
       setOrders(data);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Unable to load orders.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [registerOrderIds]);
 
   useEffect(() => {
     void loadOrders();
   }, [loadOrders]);
 
-  const handleOrderEvent = useCallback(
-    (payload: OrderRealtimeEventPayload) => {
-      setOrders((prev) => upsertOrdersDesc(prev, [payload.order]));
-      if (payload.event === SOCKET_EVENTS.NEW_ORDER) {
-        notify({
-          tone: 'info',
-          title: `New Order #${payload.order.orderNumber}`,
-          message: `Table ${payload.order.table.tableNumber}`,
-        });
-      }
-    },
-    [notify],
-  );
+  const handleOrderEvent = useCallback((payload: OrderRealtimeEventPayload) => {
+    setOrders((prev) => upsertOrdersDesc(prev, [payload.order]));
+  }, []);
 
   const handleSyncOrders = useCallback((syncedOrders: OrderDetailDto[]) => {
     if (syncedOrders.length > 0) {

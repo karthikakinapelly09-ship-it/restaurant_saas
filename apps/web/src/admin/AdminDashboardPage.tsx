@@ -4,15 +4,14 @@ import {
   OrderStatus,
   PAYMENT_METHOD_LABELS,
   PaymentStatus,
-  SOCKET_EVENTS,
 } from '@restaurant-saas/shared';
-import { RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { BellRing, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
 import { ErrorState, LoadingState } from '../components/ui/StateViews';
 import { OrderStatusBadge, PaymentStatusBadge } from '../components/ui/StatusBadge';
-import { useAuth, useToast } from '../contexts/contextStore';
+import { useAuth, useStaffRealtime } from '../contexts/contextStore';
 import { useStaffOrderSocket } from '../hooks/useStaffOrderSocket';
 import { ApiClientError } from '../services/apiClient';
 import { listStaffOrdersApi } from '../services/ordersService';
@@ -33,7 +32,7 @@ function upsertOrdersDesc(
 
 export function AdminDashboardPage() {
   const { accessToken, restaurant } = useAuth();
-  const { notify } = useToast();
+  const { pendingWaiterCount, activeWaiterCount, registerOrderIds } = useStaffRealtime();
 
   const [orders, setOrders] = useState<OrderDetailDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -44,31 +43,22 @@ export function AdminDashboardPage() {
     setError(null);
     try {
       const data = await listStaffOrdersApi({ sort: 'desc', limit: 100 });
+      registerOrderIds(data.map((o) => o.id));
       setOrders(data);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Unable to load dashboard data.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [registerOrderIds]);
 
   useEffect(() => {
     void loadOrders();
   }, [loadOrders]);
 
-  const handleOrderEvent = useCallback(
-    (payload: OrderRealtimeEventPayload) => {
-      setOrders((prev) => upsertOrdersDesc(prev, [payload.order]));
-      if (payload.event === SOCKET_EVENTS.NEW_ORDER) {
-        notify({
-          tone: 'info',
-          title: `New Order #${payload.order.orderNumber}`,
-          message: `Table ${payload.order.table.tableNumber}`,
-        });
-      }
-    },
-    [notify],
-  );
+  const handleOrderEvent = useCallback((payload: OrderRealtimeEventPayload) => {
+    setOrders((prev) => upsertOrdersDesc(prev, [payload.order]));
+  }, []);
 
   const handleSyncOrders = useCallback((syncedOrders: OrderDetailDto[]) => {
     if (syncedOrders.length > 0) {
@@ -219,6 +209,33 @@ export function AdminDashboardPage() {
           </div>
         ))}
       </section>
+
+      {activeWaiterCount > 0 ? (
+        <section
+          aria-label="Pending Waiter Assistance"
+          className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-terracotta bg-terracotta-soft/35 p-4 sm:px-6"
+        >
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-terracotta text-white">
+              <BellRing className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-charcoal">
+                {pendingWaiterCount > 0
+                  ? `${pendingWaiterCount} pending waiter ${pendingWaiterCount === 1 ? 'request' : 'requests'}`
+                  : `${activeWaiterCount} active waiter ${activeWaiterCount === 1 ? 'request' : 'requests'}`}
+              </p>
+              <p className="text-xs text-muted-ink">
+                Customers at dining tables are waiting for staff assistance.
+              </p>
+            </div>
+          </div>
+
+          <Link to="/admin/waiter-requests">
+            <Button size="sm">Open Waiter Requests</Button>
+          </Link>
+        </section>
+      ) : null}
 
       <section className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-2xl border border-warm-border bg-card p-5">

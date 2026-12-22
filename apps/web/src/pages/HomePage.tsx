@@ -30,7 +30,7 @@ export function HomePage() {
               <span className="block text-base font-semibold leading-tight text-charcoal">
                 TableFlow
               </span>
-              <span className="block text-xs text-muted-ink">Multi-Tenant Restaurant SaaS</span>
+              <span className="block text-xs text-muted-ink">Digital Dining &amp; Operations</span>
             </div>
           </div>
 
@@ -41,15 +41,14 @@ export function HomePage() {
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-8 px-4 py-10 sm:px-6">
         <section className="rounded-2xl border border-warm-border bg-card p-8">
           <p className="text-xs font-semibold uppercase tracking-wider text-terracotta">
-            Phase 3 — Frontend Foundation
+            Restaurant Platform
           </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-charcoal">
-            Select an interface to continue
+            Everything Your Restaurant Needs
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-ink">
-            Every restaurant operates independently within a shared platform. Diners enter via a
-            table QR token, kitchen staff sign into the Kitchen Display System, and managers sign
-            into the Admin Dashboard.
+            Manage table QR ordering, live kitchen tickets, and daily restaurant operations in one
+            place. Choose how you would like to continue below.
           </p>
         </section>
 
@@ -61,16 +60,17 @@ export function HomePage() {
               </div>
               <h2 className="mt-4 text-lg font-semibold text-charcoal">Customer QR Menu</h2>
               <p className="mt-2 text-sm leading-relaxed text-muted-ink">
-                Open a restaurant table menu directly using its PostgreSQL-issued QR token.
+                Browse the digital menu, customize dishes, and place orders directly from your
+                table.
               </p>
             </div>
 
             <form onSubmit={handleOpenQrMenu} className="mt-5 space-y-2.5">
               <Input
-                placeholder="Paste table QR token"
+                placeholder="Enter table QR code"
                 value={qrInput}
                 onChange={(e) => setQrInput(e.target.value)}
-                aria-label="Table QR token"
+                aria-label="Table QR code"
               />
               <Button type="submit" className="w-full" disabled={!qrInput.trim()}>
                 Open Table Menu
@@ -89,8 +89,7 @@ export function HomePage() {
               </div>
               <h2 className="mt-4 text-lg font-semibold text-charcoal">Kitchen Display System</h2>
               <p className="mt-2 text-sm leading-relaxed text-muted-ink">
-                Tablet-friendly live order queue for kitchen staff to accept, prepare, and ready
-                tickets.
+                Live order board for kitchen staff to accept, prepare, and serve dishes on time.
               </p>
             </div>
 

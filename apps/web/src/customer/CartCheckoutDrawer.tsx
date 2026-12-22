@@ -47,7 +47,7 @@ const PAYMENT_OPTIONS: Array<{
   },
   {
     method: PaymentMethod.UPI,
-    description: 'Pay via UPI app deep link. Staff will verify receipt manually.',
+    description: 'Pay via UPI app. Staff will confirm your payment shortly.',
     icon: Smartphone,
     isEnabled: (s) => s.allowUpi,
   },
@@ -200,7 +200,7 @@ export function CartCheckoutDrawer({
               <span>{formatCurrency(estimates.total, currency)}</span>
             </div>
             <p className="text-xs text-muted-ink">
-              Final item prices, taxes, and totals are calculated authoritatively on the server.
+              Final prices, taxes, and totals are confirmed when you place your order.
             </p>
           </div>
 

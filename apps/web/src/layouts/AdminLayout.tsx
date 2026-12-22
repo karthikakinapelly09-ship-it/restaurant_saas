@@ -1,5 +1,6 @@
 import { StaffRole } from '@restaurant-saas/shared';
 import {
+  BellRing,
   ClipboardList,
   CreditCard,
   LayoutDashboard,
@@ -13,9 +14,11 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { SoundControlButton } from '../components/SoundControlButton';
 import { Button } from '../components/ui/Button';
 import { StaffRoleBadge } from '../components/ui/StatusBadge';
-import { useAuth } from '../contexts/contextStore';
+import { useAuth, useStaffRealtime } from '../contexts/contextStore';
+import { StaffRealtimeProvider } from '../contexts/StaffRealtimeContext';
 import { cn } from '../utils/format';
 
 interface AdminNavItem {
@@ -36,6 +39,12 @@ const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     to: '/admin/orders',
     label: 'Orders',
     icon: ClipboardList,
+    roles: [StaffRole.OWNER, StaffRole.ADMIN, StaffRole.WAITER],
+  },
+  {
+    to: '/admin/waiter-requests',
+    label: 'Waiter Requests',
+    icon: BellRing,
     roles: [StaffRole.OWNER, StaffRole.ADMIN, StaffRole.WAITER],
   },
   {
@@ -70,8 +79,9 @@ const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   },
 ];
 
-export function AdminLayout() {
+function AdminLayoutShell() {
   const { staff, restaurant, logout } = useAuth();
+  const { pendingWaiterCount } = useStaffRealtime();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -119,13 +129,23 @@ export function AdminLayout() {
               onClick={() => setMobileMenuOpen(false)}
               className={({ isActive }) =>
                 cn(
-                  'flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                  'flex items-center justify-between gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                   isActive ? 'bg-terracotta text-white' : 'text-charcoal hover:bg-muted-surface',
                 )
               }
             >
-              <Icon className="h-4 w-4" aria-hidden="true" />
-              <span>{label}</span>
+              <span className="flex items-center gap-2.5">
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                <span>{label}</span>
+              </span>
+              {to === '/admin/waiter-requests' && pendingWaiterCount > 0 ? (
+                <span
+                  aria-label={`${pendingWaiterCount} pending waiter requests`}
+                  className="inline-flex min-w-5 items-center justify-center rounded-full bg-amber-gold px-1.5 py-0.5 text-xs font-bold text-charcoal"
+                >
+                  {pendingWaiterCount}
+                </span>
+              ) : null}
             </NavLink>
           ))}
         </nav>
@@ -134,11 +154,12 @@ export function AdminLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-warm-border bg-card px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2 text-sm text-muted-ink">
-            <span>Tenant:</span>
+            <span>Restaurant Code:</span>
             <span className="font-semibold text-charcoal">{restaurant?.slug ?? '—'}</span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <SoundControlButton variant="light" />
             {staff ? (
               <div className="flex items-center gap-2">
                 <span className="text-sm font-medium text-charcoal">{staff.name}</span>
@@ -164,5 +185,13 @@ export function AdminLayout() {
         </main>
       </div>
     </div>
+  );
+}
+
+export function AdminLayout() {
+  return (
+    <StaffRealtimeProvider>
+      <AdminLayoutShell />
+    </StaffRealtimeProvider>
   );
 }

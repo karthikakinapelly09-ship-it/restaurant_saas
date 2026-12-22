@@ -36,6 +36,12 @@ enum PaymentMethod {
   UPI
 }
 
+enum WaiterRequestStatus {
+  PENDING
+  ACKNOWLEDGED
+  RESOLVED
+}
+
 model Restaurant {
   id          String   @id @default(uuid()) @db.Uuid
   name        String   @db.VarChar(120)
@@ -59,6 +65,7 @@ model Restaurant {
   orderItems       OrderItem[]
   payments         Payment[]
   paymentAuditLogs PaymentAuditLog[]
+  waiterRequests   WaiterRequest[]
 
   @@index([isActive])
   @@map("restaurants")
@@ -96,9 +103,11 @@ model Staff {
   updatedAt    DateTime  @updatedAt @map("updated_at")
 
   restaurant       Restaurant        @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  verifiedPayments Payment[]         @relation("PaymentVerifiedBy")
-  refundedPayments Payment[]         @relation("PaymentRefundedBy")
-  paymentAuditLogs PaymentAuditLog[]
+  verifiedPayments         Payment[]         @relation("PaymentVerifiedBy")
+  refundedPayments         Payment[]         @relation("PaymentRefundedBy")
+  paymentAuditLogs         PaymentAuditLog[]
+  acknowledgedWaiterRequests WaiterRequest[] @relation("WaiterRequestAcknowledgedBy")
+  resolvedWaiterRequests     WaiterRequest[] @relation("WaiterRequestResolvedBy")
 
   @@unique([restaurantId, email])
   @@unique([restaurantId, id])
@@ -117,8 +126,9 @@ model Table {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  restaurant Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
-  orders     Order[]
+  restaurant     Restaurant      @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  orders         Order[]
+  waiterRequests WaiterRequest[]
 
   @@unique([restaurantId, tableNumber])
   @@unique([restaurantId, id])
@@ -286,4 +296,30 @@ model PaymentAuditLog {
   @@index([restaurantId, createdAt])
   @@index([paymentId, createdAt])
   @@map("payment_audit_logs")
+}
+
+model WaiterRequest {
+  id                    String              @id @default(uuid()) @db.Uuid
+  restaurantId          String              @map("restaurant_id") @db.Uuid
+  tableId               String              @map("table_id") @db.Uuid
+  status                WaiterRequestStatus @default(PENDING)
+  requestedAt           DateTime            @default(now()) @map("requested_at")
+  acknowledgedAt        DateTime?           @map("acknowledged_at")
+  resolvedAt            DateTime?           @map("resolved_at")
+  acknowledgedByStaffId String?             @map("acknowledged_by_staff_id") @db.Uuid
+  resolvedByStaffId     String?             @map("resolved_by_staff_id") @db.Uuid
+  createdAt             DateTime            @default(now()) @map("created_at")
+  updatedAt             DateTime            @updatedAt @map("updated_at")
+
+  restaurant          Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  table               Table      @relation(fields: [restaurantId, tableId], references: [restaurantId, id], onDelete: Restrict)
+  acknowledgedByStaff Staff?     @relation("WaiterRequestAcknowledgedBy", fields: [restaurantId, acknowledgedByStaffId], references: [restaurantId, id], onDelete: Restrict)
+  resolvedByStaff     Staff?     @relation("WaiterRequestResolvedBy", fields: [restaurantId, resolvedByStaffId], references: [restaurantId, id], onDelete: Restrict)
+
+  @@unique([restaurantId, id])
+  @@index([restaurantId])
+  @@index([restaurantId, status])
+  @@index([restaurantId, tableId, status])
+  @@index([restaurantId, requestedAt])
+  @@map("waiter_requests")
 }

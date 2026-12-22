@@ -1,7 +1,13 @@
-import type { PublicMenuByQrResponseDto } from '@restaurant-saas/shared';
+import { type PublicMenuByQrResponseDto, WaiterRequestStatus } from '@restaurant-saas/shared';
 import { prisma } from '../../config/prisma.js';
 import { AppError } from '../../utils/appError.js';
-import { toMenuCategoryDto, toMenuItemDto } from '../../utils/mappers.js';
+import {
+  toMenuCategoryDto,
+  toMenuItemDto,
+  toWaiterRequestDto,
+  type WaiterRequestWithRelations,
+} from '../../utils/mappers.js';
+import { WAITER_REQUEST_INCLUDE } from '../waiterRequests/waiterRequests.service.js';
 
 export async function getPublicMenuByQrToken(
   qrToken: string,
@@ -50,6 +56,16 @@ export async function getPublicMenuByQrToken(
   const settings = table.restaurant.settings;
   const allowUpi = settings?.allowUpi ?? false;
 
+  const activeWaiterRequest = await prisma.waiterRequest.findFirst({
+    where: {
+      restaurantId: table.restaurantId,
+      tableId: table.id,
+      status: { in: [WaiterRequestStatus.PENDING, WaiterRequestStatus.ACKNOWLEDGED] },
+    },
+    include: WAITER_REQUEST_INCLUDE,
+    orderBy: { requestedAt: 'desc' },
+  });
+
   return {
     restaurant: {
       id: table.restaurant.id,
@@ -88,5 +104,8 @@ export async function getPublicMenuByQrToken(
       ...toMenuCategoryDto(category),
       items: category.items.map(toMenuItemDto),
     })),
+    activeWaiterRequest: activeWaiterRequest
+      ? toWaiterRequestDto(activeWaiterRequest as WaiterRequestWithRelations)
+      : null,
   };
 }

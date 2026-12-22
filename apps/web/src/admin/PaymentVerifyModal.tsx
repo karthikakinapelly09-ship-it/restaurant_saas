@@ -227,8 +227,8 @@ export function PaymentVerifyModal({
                     />
                     <p>
                       <span className="font-semibold">Manual Refund Record Only:</span> Marking an
-                      order Refunded updates bookkeeping and audit logs after you process a manual
-                      cash/UPI refund. No bank or gateway transfer is executed automatically.
+                      order Refunded records that you have already issued a manual cash or UPI
+                      refund. No money is transferred automatically.
                     </p>
                   </div>
 
@@ -259,7 +259,7 @@ export function PaymentVerifyModal({
                   />
                   <Input
                     label="Verification Note (optional)"
-                    placeholder="Optional note for audit trail"
+                    placeholder="Optional note for payment history"
                     maxLength={500}
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
@@ -293,13 +293,13 @@ export function PaymentVerifyModal({
         <section className="border-t border-warm-border pt-4">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-ink">
             <History className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Payment Audit Trail</span>
+            <span>Payment History</span>
           </div>
 
           {auditLoading ? (
-            <p className="mt-2 text-xs text-muted-ink">Loading audit history...</p>
+            <p className="mt-2 text-xs text-muted-ink">Loading payment history...</p>
           ) : auditLogs.length === 0 ? (
-            <p className="mt-2 text-xs text-muted-ink">No payment audit events recorded yet.</p>
+            <p className="mt-2 text-xs text-muted-ink">No payment updates recorded yet.</p>
           ) : (
             <ul className="mt-2.5 space-y-2">
               {auditLogs.map((entry) => (
@@ -321,7 +321,7 @@ export function PaymentVerifyModal({
                   <p className="mt-0.5 text-muted-ink">
                     {entry.performedByName ?? 'Staff'}{' '}
                     {entry.performedByRole ? `(${STAFF_ROLE_LABELS[entry.performedByRole]})` : ''}
-                    {entry.transactionReference ? ` • Txn: ${entry.transactionReference}` : ''}
+                    {entry.transactionReference ? ` • Ref: ${entry.transactionReference}` : ''}
                     {entry.refundReference ? ` • Refund Ref: ${entry.refundReference}` : ''}
                   </p>
                   {entry.failureReason ? (

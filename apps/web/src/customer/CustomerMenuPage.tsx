@@ -1,13 +1,38 @@
-import { type MenuItemDto, PaymentMethod } from '@restaurant-saas/shared';
-import { Clock, MapPin, Minus, Phone, Plus, ShoppingBag, UtensilsCrossed } from 'lucide-react';
+import {
+  type MenuItemDto,
+  PaymentMethod,
+  SOCKET_EVENTS,
+  type SocketAckResponse,
+  type WaiterRequestDto,
+  type WaiterRequestRealtimeEventPayload,
+  WaiterRequestStatus,
+} from '@restaurant-saas/shared';
+import {
+  BellRing,
+  CheckCircle2,
+  Clock,
+  MapPin,
+  Minus,
+  Phone,
+  Plus,
+  ShoppingBag,
+  UtensilsCrossed,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { MenuItemImage } from '../components/MenuItemImage';
 import { Button } from '../components/ui/Button';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/StateViews';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { useCustomerQr, useToast } from '../contexts/contextStore';
 import { ApiClientError } from '../services/apiClient';
-import { createPublicOrderApi } from '../services/publicService';
+import {
+  createPublicOrderApi,
+  createPublicWaiterRequestApi,
+  fetchPublicWaiterRequestApi,
+} from '../services/publicService';
+import { createCustomerTableSocket } from '../services/socketClient';
 import { cn, formatCurrency } from '../utils/format';
 import { saveCustomerOrderSession } from '../utils/storage';
 import { CartCheckoutDrawer } from './CartCheckoutDrawer';
@@ -39,13 +64,80 @@ export function CustomerMenuPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  const [waiterRequest, setWaiterRequest] = useState<WaiterRequestDto | null>(null);
+  const [waiterConfirmOpen, setWaiterConfirmOpen] = useState(false);
+  const [callingWaiter, setCallingWaiter] = useState(false);
+
   const idempotencyKeyRef = useRef<string | null>(null);
+  const trackedWaiterRequestIdRef = useRef<string | undefined>(undefined);
+  const hasConnectedTableSocketRef = useRef(false);
 
   useEffect(() => {
     if (qrToken) {
       void loadByQrToken(qrToken, restaurantSlug);
     }
   }, [qrToken, restaurantSlug, loadByQrToken]);
+
+  useEffect(() => {
+    if (!menuData) {
+      return;
+    }
+    if (menuData.activeWaiterRequest !== undefined) {
+      setWaiterRequest(menuData.activeWaiterRequest);
+      trackedWaiterRequestIdRef.current = menuData.activeWaiterRequest?.id;
+    }
+  }, [menuData]);
+
+  useEffect(() => {
+    if (!qrToken || !menuData) {
+      return;
+    }
+
+    hasConnectedTableSocketRef.current = false;
+    const socket = createCustomerTableSocket(qrToken);
+
+    const handleWaiterUpdate = (payload: WaiterRequestRealtimeEventPayload) => {
+      if (payload.waiterRequest.tableId !== menuData.table.id) {
+        return;
+      }
+      trackedWaiterRequestIdRef.current = payload.waiterRequest.id;
+      setWaiterRequest(payload.waiterRequest);
+    };
+
+    socket.on('connect', () => {
+      if (hasConnectedTableSocketRef.current) {
+        socket.emit(
+          SOCKET_EVENTS.SYNC_WAITER_REQUESTS,
+          {
+            ...(trackedWaiterRequestIdRef.current
+              ? { requestId: trackedWaiterRequestIdRef.current }
+              : {}),
+          },
+          (ack: SocketAckResponse<{ waiterRequests: WaiterRequestDto[]; syncedAt: string }>) => {
+            if (ack?.ok && ack.data.waiterRequests.length > 0) {
+              const latest = ack.data.waiterRequests[0];
+              if (latest) {
+                trackedWaiterRequestIdRef.current = latest.id;
+                setWaiterRequest(latest);
+              }
+            }
+          },
+        );
+      }
+      hasConnectedTableSocketRef.current = true;
+    });
+
+    socket.on(SOCKET_EVENTS.WAITER_REQUESTED, handleWaiterUpdate);
+    socket.on(SOCKET_EVENTS.WAITER_ACKNOWLEDGED, handleWaiterUpdate);
+    socket.on(SOCKET_EVENTS.WAITER_RESOLVED, handleWaiterUpdate);
+
+    return () => {
+      socket.off(SOCKET_EVENTS.WAITER_REQUESTED, handleWaiterUpdate);
+      socket.off(SOCKET_EVENTS.WAITER_ACKNOWLEDGED, handleWaiterUpdate);
+      socket.off(SOCKET_EVENTS.WAITER_RESOLVED, handleWaiterUpdate);
+      socket.disconnect();
+    };
+  }, [qrToken, menuData]);
 
   // Default to the first enabled payment method configured by this restaurant
   useEffect(() => {
@@ -196,10 +288,59 @@ export function CustomerMenuPage() {
     }
   };
 
+  const hasActiveWaiterRequest =
+    waiterRequest?.status === WaiterRequestStatus.PENDING ||
+    waiterRequest?.status === WaiterRequestStatus.ACKNOWLEDGED;
+
+  const handleConfirmCallWaiter = async () => {
+    if (!qrToken || callingWaiter || hasActiveWaiterRequest) {
+      return;
+    }
+
+    setCallingWaiter(true);
+    try {
+      const created = await createPublicWaiterRequestApi(qrToken);
+      trackedWaiterRequestIdRef.current = created.id;
+      setWaiterRequest(created);
+      setWaiterConfirmOpen(false);
+      notify({
+        tone: 'success',
+        title: 'Request Sent',
+        message: 'Restaurant staff have been notified for your table.',
+      });
+    } catch (err) {
+      if (err instanceof ApiClientError && err.code === 'WAITER_REQUEST_ALREADY_ACTIVE') {
+        try {
+          const active = await fetchPublicWaiterRequestApi(qrToken);
+          if (active) {
+            trackedWaiterRequestIdRef.current = active.id;
+            setWaiterRequest(active);
+          }
+        } catch {
+          // Keep existing UI state
+        }
+        setWaiterConfirmOpen(false);
+        notify({
+          tone: 'info',
+          title: 'Waiter request already active',
+          message: 'A staff member has already been notified for your table.',
+        });
+      } else {
+        notify({
+          tone: 'error',
+          title: 'Unable to call waiter',
+          message: err instanceof ApiClientError ? err.message : 'Please try again in a moment.',
+        });
+      }
+    } finally {
+      setCallingWaiter(false);
+    }
+  };
+
   if (!qrToken) {
     return (
       <ErrorState
-        title="Missing QR token"
+        title="Invalid table link"
         message="Please scan a valid restaurant table QR code to open the digital menu."
         action={
           <Link to="/">
@@ -281,13 +422,75 @@ export function CustomerMenuPage() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-warm-border bg-muted-surface/60 px-3.5 py-2 text-right">
-            <p className="text-xs font-medium text-muted-ink">Dining Table</p>
-            <p className="text-sm font-semibold text-charcoal">
-              Table {table.tableNumber} • {table.capacity} seats
-            </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="rounded-xl border border-warm-border bg-muted-surface/60 px-3.5 py-2 text-right">
+              <p className="text-xs font-medium text-muted-ink">Dining Table</p>
+              <p className="text-sm font-semibold text-charcoal">
+                Table {table.tableNumber} • {table.capacity} seats
+              </p>
+            </div>
+
+            <Button
+              type="button"
+              variant={hasActiveWaiterRequest ? 'outline' : 'secondary'}
+              disabled={hasActiveWaiterRequest || callingWaiter}
+              onClick={() => setWaiterConfirmOpen(true)}
+            >
+              <BellRing className="h-4 w-4" aria-hidden="true" />
+              {waiterRequest?.status === WaiterRequestStatus.PENDING
+                ? 'Request Sent'
+                : waiterRequest?.status === WaiterRequestStatus.ACKNOWLEDGED
+                  ? 'Waiter Notified'
+                  : 'Call Waiter'}
+            </Button>
           </div>
         </div>
+
+        {waiterRequest ? (
+          <div
+            role="status"
+            aria-label="Waiter Request Status"
+            className={cn(
+              'mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm',
+              waiterRequest.status === WaiterRequestStatus.PENDING &&
+                'border-terracotta/40 bg-terracotta-soft/50 text-charcoal',
+              waiterRequest.status === WaiterRequestStatus.ACKNOWLEDGED &&
+                'border-amber-gold/40 bg-amber-soft/60 text-charcoal',
+              waiterRequest.status === WaiterRequestStatus.RESOLVED &&
+                'border-forest/35 bg-forest-soft/60 text-forest',
+            )}
+          >
+            <div className="flex items-center gap-2.5">
+              {waiterRequest.status === WaiterRequestStatus.RESOLVED ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              ) : (
+                <BellRing className="h-4 w-4 shrink-0 text-terracotta" aria-hidden="true" />
+              )}
+              <div>
+                <p className="font-semibold">
+                  {waiterRequest.status === WaiterRequestStatus.PENDING
+                    ? 'Request Sent'
+                    : waiterRequest.status === WaiterRequestStatus.ACKNOWLEDGED
+                      ? 'Waiter Notified'
+                      : 'Assistance Completed'}
+                </p>
+                <p className="text-xs opacity-90">
+                  {waiterRequest.status === WaiterRequestStatus.PENDING
+                    ? `Your waiter call for Table ${table.tableNumber} has been sent.`
+                    : waiterRequest.status === WaiterRequestStatus.ACKNOWLEDGED
+                      ? waiterRequest.acknowledgedByStaff
+                        ? `${waiterRequest.acknowledgedByStaff.name} is on the way to Table ${table.tableNumber}.`
+                        : `A staff member is on the way to Table ${table.tableNumber}.`
+                      : `Assistance for Table ${table.tableNumber} is completed. You can call a waiter again anytime.`}
+                </p>
+              </div>
+            </div>
+
+            <span className="text-xs font-medium opacity-80">
+              {new Date(waiterRequest.requestedAt).toLocaleTimeString()}
+            </span>
+          </div>
+        ) : null}
       </section>
 
       {!hasAnyMenuItems ? (
@@ -383,13 +586,7 @@ export function CustomerMenuPage() {
                               ) : null}
                             </div>
 
-                            {item.imageUrl ? (
-                              <img
-                                src={item.imageUrl}
-                                alt={item.name}
-                                className="h-20 w-20 shrink-0 rounded-xl border border-warm-border object-cover"
-                              />
-                            ) : null}
+                            <MenuItemImage src={item.imageUrl} alt={item.name} variant="card" />
                           </div>
 
                           <div className="mt-4 flex items-center justify-between gap-3 border-t border-warm-border/70 pt-3">
@@ -499,6 +696,17 @@ export function CustomerMenuPage() {
         onSubmitOrder={() => void handleSubmitOrder()}
         submitting={submitting}
         submitError={submitError}
+      />
+
+      <ConfirmDialog
+        open={waiterConfirmOpen}
+        onClose={() => setWaiterConfirmOpen(false)}
+        onConfirm={() => void handleConfirmCallWaiter()}
+        title={`Call waiter to Table ${table.tableNumber}?`}
+        message={`Send an assistance request to ${restaurant.name} staff for Table ${table.tableNumber}.`}
+        confirmLabel="Confirm Call Waiter"
+        variant="primary"
+        isLoading={callingWaiter}
       />
     </div>
   );

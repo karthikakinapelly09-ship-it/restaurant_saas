@@ -172,7 +172,7 @@ export function AdminTablesPage() {
       notify({
         tone: 'success',
         title: `QR code regenerated for Table ${updated.tableNumber}`,
-        message: 'Previous QR token is now invalid.',
+        message: 'The previous QR code has been deactivated.',
       });
       setConfirmRegenerateTable(null);
     } catch (err) {
@@ -224,8 +224,8 @@ export function AdminTablesPage() {
         <div>
           <h1 className="text-2xl font-semibold text-charcoal">Tables &amp; QR Codes</h1>
           <p className="text-sm text-muted-ink">
-            Manage tables for {restaurant?.name ?? 'your restaurant'}, print QR codes, and rotate
-            tokens securely.
+            Manage tables for {restaurant?.name ?? 'your restaurant'}, print QR codes, and refresh
+            table links anytime.
           </p>
         </div>
 
@@ -406,7 +406,7 @@ export function AdminTablesPage() {
 
               <Button variant="secondary" onClick={() => setConfirmRegenerateTable(qrModalTable)}>
                 <RefreshCw className="h-4 w-4" />
-                Regenerate Token
+                Refresh QR Code
               </Button>
             </div>
           </div>
@@ -423,7 +423,7 @@ export function AdminTablesPage() {
             : 'Regenerate QR'
         }
         message="The existing QR code will stop working immediately. Make sure to print and replace the table sticker."
-        confirmLabel="Regenerate Token"
+        confirmLabel="Refresh QR Code"
         isLoading={regenerating}
       />
 

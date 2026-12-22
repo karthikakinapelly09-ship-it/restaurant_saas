@@ -7,7 +7,7 @@ export function NotFoundPage() {
       <p className="text-xs font-semibold uppercase tracking-wider text-terracotta">404</p>
       <h1 className="mt-2 text-2xl font-semibold text-charcoal">Page not found</h1>
       <p className="mt-2 text-sm text-muted-ink">
-        The requested route does not exist in this Phase 1 application shell.
+        The page you are looking for could not be found.
       </p>
       <Link
         to="/"

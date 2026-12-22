@@ -73,7 +73,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
       throw err;
     }
     throw new ApiClientError(
-      'Unable to connect to the server. Please check your connection.',
+      'Unable to connect right now. Please check your internet connection and try again.',
       0,
       'NETWORK_ERROR',
     );
@@ -88,7 +88,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   if (!response.ok) {
     const errorPayload = parsedBody as ApiErrorResponse | null;
     const code = errorPayload?.error?.code ?? 'HTTP_ERROR';
-    const message = errorPayload?.error?.message ?? `Request failed with status ${response.status}`;
+    const message = errorPayload?.error?.message ?? 'Something went wrong. Please try again.';
     const details = errorPayload?.error?.details;
 
     if (response.status === 401 && !skipUnauthorizedHandler && unauthorizedListener) {

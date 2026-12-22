@@ -4,6 +4,7 @@ import {
   type OrderDetailDto,
   type PaymentMethod,
   type PublicMenuByQrResponseDto,
+  type WaiterRequestDto,
 } from '@restaurant-saas/shared';
 import { apiRequest } from './apiClient';
 
@@ -64,6 +65,33 @@ export async function fetchPublicOrderApi(
       headers: {
         'x-order-token': customerOrderToken,
       },
+      signal,
+      skipUnauthorizedHandler: true,
+    },
+  );
+}
+
+export async function createPublicWaiterRequestApi(qrToken: string): Promise<WaiterRequestDto> {
+  return apiRequest<WaiterRequestDto>(
+    `${API_ROUTES.PUBLIC}/qr/${encodeURIComponent(qrToken)}/waiter-requests`,
+    {
+      method: 'POST',
+      body: {},
+      skipUnauthorizedHandler: true,
+    },
+  );
+}
+
+export async function fetchPublicWaiterRequestApi(
+  qrToken: string,
+  requestId?: string,
+  signal?: AbortSignal,
+): Promise<WaiterRequestDto | null> {
+  const query = requestId ? `?requestId=${encodeURIComponent(requestId)}` : '';
+  return apiRequest<WaiterRequestDto | null>(
+    `${API_ROUTES.PUBLIC}/qr/${encodeURIComponent(qrToken)}/waiter-requests/active${query}`,
+    {
+      method: 'GET',
       signal,
       skipUnauthorizedHandler: true,
     },

@@ -4,14 +4,14 @@ import {
   type OrderDetailDto,
   type OrderRealtimeEventPayload,
   OrderStatus,
-  SOCKET_EVENTS,
+  WaiterRequestStatus,
 } from '@restaurant-saas/shared';
-import { Clock, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { BellRing, Check, CheckCircle2, Clock, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '../components/ui/Button';
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/StateViews';
-import { OrderStatusBadge } from '../components/ui/StatusBadge';
-import { useAuth, useToast } from '../contexts/contextStore';
+import { OrderStatusBadge, WaiterRequestStatusBadge } from '../components/ui/StatusBadge';
+import { useAuth, useStaffRealtime, useToast } from '../contexts/contextStore';
 import { useStaffOrderSocket } from '../hooks/useStaffOrderSocket';
 import { ApiClientError } from '../services/apiClient';
 import { listStaffOrdersApi, updateOrderStatusApi } from '../services/ordersService';
@@ -64,12 +64,15 @@ function formatElapsedTime(createdAtIso: string, nowMs: number): string {
 export function KitchenOrdersPage() {
   const { accessToken } = useAuth();
   const { notify } = useToast();
+  const { waiterRequests, acknowledgeWaiterRequest, resolveWaiterRequest, registerOrderIds } =
+    useStaffRealtime();
 
   const [orders, setOrders] = useState<OrderDetailDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [queueFilter, setQueueFilter] = useState<QueueFilter>('ACTIVE');
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+  const [updatingWaiterId, setUpdatingWaiterId] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const loadOrders = useCallback(async () => {
@@ -77,6 +80,7 @@ export function KitchenOrdersPage() {
     setError(null);
     try {
       const data = await listStaffOrdersApi({ sort: 'asc', limit: 100 });
+      registerOrderIds(data.map((o) => o.id));
       setOrders(data);
     } catch (err) {
       setError(
@@ -85,7 +89,7 @@ export function KitchenOrdersPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [registerOrderIds]);
 
   useEffect(() => {
     void loadOrders();
@@ -98,26 +102,9 @@ export function KitchenOrdersPage() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const handleOrderEvent = useCallback(
-    (payload: OrderRealtimeEventPayload) => {
-      setOrders((prev) => mergeOrdersChronological(prev, [payload.order]));
-
-      if (payload.event === SOCKET_EVENTS.NEW_ORDER) {
-        notify({
-          tone: 'info',
-          title: `New Order #${payload.order.orderNumber}`,
-          message: `Table ${payload.order.table.tableNumber} • ${payload.order.items.length} items`,
-        });
-      } else if (payload.event === SOCKET_EVENTS.ORDER_CANCELLED) {
-        notify({
-          tone: 'warning',
-          title: `Order #${payload.order.orderNumber} Cancelled`,
-          message: `Table ${payload.order.table.tableNumber}`,
-        });
-      }
-    },
-    [notify],
-  );
+  const handleOrderEvent = useCallback((payload: OrderRealtimeEventPayload) => {
+    setOrders((prev) => mergeOrdersChronological(prev, [payload.order]));
+  }, []);
 
   const handleSyncOrders = useCallback((syncedOrders: OrderDetailDto[]) => {
     if (syncedOrders.length > 0) {
@@ -188,6 +175,49 @@ export function KitchenOrdersPage() {
       return queueFilter === 'ACTIVE' ? !isTerminal : isTerminal;
     });
   }, [orders, queueFilter]);
+
+  const activeWaiterRequests = useMemo(
+    () => waiterRequests.filter((req) => req.status !== WaiterRequestStatus.RESOLVED),
+    [waiterRequests],
+  );
+
+  const handleAcknowledgeWaiter = async (requestId: string) => {
+    setUpdatingWaiterId(requestId);
+    try {
+      const updated = await acknowledgeWaiterRequest(requestId);
+      notify({
+        tone: 'info',
+        title: `Table ${updated.table.tableNumber} Acknowledged`,
+      });
+    } catch (err) {
+      notify({
+        tone: 'error',
+        title: 'Acknowledge failed',
+        message: err instanceof ApiClientError ? err.message : 'Unable to acknowledge waiter call.',
+      });
+    } finally {
+      setUpdatingWaiterId(null);
+    }
+  };
+
+  const handleResolveWaiter = async (requestId: string) => {
+    setUpdatingWaiterId(requestId);
+    try {
+      const updated = await resolveWaiterRequest(requestId);
+      notify({
+        tone: 'success',
+        title: `Table ${updated.table.tableNumber} Assistance Resolved`,
+      });
+    } catch (err) {
+      notify({
+        tone: 'error',
+        title: 'Resolve failed',
+        message: err instanceof ApiClientError ? err.message : 'Unable to resolve waiter call.',
+      });
+    } finally {
+      setUpdatingWaiterId(null);
+    }
+  };
 
   if (loading) {
     return <LoadingState message="Loading kitchen queue..." />;
@@ -268,6 +298,83 @@ export function KitchenOrdersPage() {
           </Button>
         </div>
       </section>
+
+      {activeWaiterRequests.length > 0 ? (
+        <section
+          aria-label="Waiter Assistance Requests"
+          className="rounded-2xl border-2 border-amber-gold bg-amber-soft/35 p-4 sm:p-5"
+        >
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <BellRing className="h-5 w-5 text-terracotta" aria-hidden="true" />
+              <h2 className="text-base font-bold text-charcoal">
+                Waiter Requests ({activeWaiterRequests.length})
+              </h2>
+            </div>
+            <span className="text-xs font-medium text-muted-ink">
+              Separate from kitchen food tickets
+            </span>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {activeWaiterRequests.map((req) => {
+              const isPending = req.status === WaiterRequestStatus.PENDING;
+              const isBusy = updatingWaiterId === req.id;
+
+              return (
+                <article
+                  key={req.id}
+                  className={cn(
+                    'flex flex-col justify-between gap-3 rounded-xl border-2 bg-card p-4',
+                    isPending ? 'border-terracotta' : 'border-amber-gold',
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xl font-bold text-charcoal">
+                        Table {req.table.tableNumber}
+                      </p>
+                      <p className="text-xs font-medium text-muted-ink">
+                        Waiter assistance requested •{' '}
+                        {new Date(req.requestedAt).toLocaleTimeString()}
+                      </p>
+                      {req.acknowledgedByStaff ? (
+                        <p className="mt-1 text-xs font-medium text-charcoal">
+                          Ack: {req.acknowledgedByStaff.name}
+                        </p>
+                      ) : null}
+                    </div>
+                    <WaiterRequestStatusBadge status={req.status} />
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {isPending ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        isLoading={isBusy}
+                        onClick={() => void handleAcknowledgeWaiter(req.id)}
+                      >
+                        <Check className="h-4 w-4" />
+                        Acknowledge
+                      </Button>
+                    ) : null}
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      isLoading={isBusy}
+                      onClick={() => void handleResolveWaiter(req.id)}
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      Mark Resolved
+                    </Button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
 
       {visibleOrders.length === 0 ? (
         <EmptyState

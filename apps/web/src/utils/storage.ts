@@ -1,5 +1,25 @@
 const STAFF_TOKEN_STORAGE_KEY = 'tableflow_staff_access_token';
 const CUSTOMER_ORDERS_STORAGE_KEY = 'tableflow_customer_order_sessions';
+const SOUND_PREFERENCE_STORAGE_KEY = 'tableflow_staff_sound_preference';
+
+export type SoundPreference = 'enabled' | 'muted';
+
+export function getSoundPreference(): SoundPreference {
+  try {
+    const raw = window.localStorage.getItem(SOUND_PREFERENCE_STORAGE_KEY);
+    return raw === 'muted' ? 'muted' : 'enabled';
+  } catch {
+    return 'enabled';
+  }
+}
+
+export function setSoundPreference(preference: SoundPreference): void {
+  try {
+    window.localStorage.setItem(SOUND_PREFERENCE_STORAGE_KEY, preference);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export interface CustomerOrderSession {
   orderId: string;

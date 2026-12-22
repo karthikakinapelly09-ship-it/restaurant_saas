@@ -9,10 +9,12 @@ import { requestLogger } from './middleware/requestLogger.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { menuRouter } from './modules/menu/menu.routes.js';
+import { UPLOADS_ROOT_DIR } from './modules/menu/menuImageStorage.js';
 import { ordersRouter } from './modules/orders/orders.routes.js';
 import { createPublicRouter } from './modules/public/public.routes.js';
 import { restaurantRouter } from './modules/restaurant/restaurant.routes.js';
 import { tablesRouter } from './modules/tables/tables.routes.js';
+import { waiterRequestsRouter } from './modules/waiterRequests/waiterRequests.routes.js';
 
 export interface CreateAppOptions {
   rateLimits?: {
@@ -70,8 +72,20 @@ export function createApp(options: CreateAppOptions = {}): Express {
       allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'x-order-token'],
     }),
   );
+  app.post(`${API_ROUTES.MENU}/images/upload`, express.json({ limit: '4mb' }));
   app.use(express.json({ limit: '256kb' }));
   app.use(requestLogger);
+
+  app.use(
+    '/uploads',
+    express.static(UPLOADS_ROOT_DIR, {
+      dotfiles: 'deny',
+      maxAge: '1d',
+      setHeaders: (res) => {
+        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      },
+    }),
+  );
 
   app.use(API_ROUTES.HEALTH, healthRouter);
   app.use(API_ROUTES.AUTH, createAuthRouter(loginLimiter));
@@ -79,6 +93,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use(API_ROUTES.MENU, menuRouter);
   app.use(API_ROUTES.TABLES, tablesRouter);
   app.use(API_ROUTES.ORDERS, ordersRouter);
+  app.use(API_ROUTES.WAITER_REQUESTS, waiterRequestsRouter);
   app.use(API_ROUTES.PUBLIC, createPublicRouter(publicOrderLimiter, publicReadLimiter));
 
   app.use(notFoundHandler);

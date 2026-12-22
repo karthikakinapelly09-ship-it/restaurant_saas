@@ -12,6 +12,8 @@ import type {
   RestaurantSettingsDto,
   StaffRole,
   TableDto,
+  WaiterRequestDto,
+  WaiterRequestStatus,
 } from '@restaurant-saas/shared';
 import type {
   MenuCategory,
@@ -22,7 +24,9 @@ import type {
   PaymentAuditLog,
   Restaurant,
   RestaurantSettings,
+  Staff,
   Table,
+  WaiterRequest,
 } from '@prisma/client';
 
 export function toRestaurantDto(restaurant: Restaurant): RestaurantDto {
@@ -193,5 +197,50 @@ export function toOrderDetailDto(order: OrderWithRelations): OrderDetailDto {
     },
     items: order.items.map(toOrderItemDto),
     payments: order.payments.map(toPaymentDto),
+  };
+}
+
+export type WaiterRequestWithRelations = WaiterRequest & {
+  restaurant: Pick<Restaurant, 'id' | 'name'>;
+  table: Pick<Table, 'id' | 'tableNumber'>;
+  acknowledgedByStaff: Pick<Staff, 'id' | 'name' | 'role'> | null;
+  resolvedByStaff: Pick<Staff, 'id' | 'name' | 'role'> | null;
+};
+
+export function toWaiterRequestDto(request: WaiterRequestWithRelations): WaiterRequestDto {
+  return {
+    id: request.id,
+    restaurantId: request.restaurantId,
+    tableId: request.tableId,
+    status: request.status as WaiterRequestStatus,
+    requestedAt: request.requestedAt.toISOString(),
+    acknowledgedAt: request.acknowledgedAt ? request.acknowledgedAt.toISOString() : null,
+    resolvedAt: request.resolvedAt ? request.resolvedAt.toISOString() : null,
+    acknowledgedByStaffId: request.acknowledgedByStaffId,
+    resolvedByStaffId: request.resolvedByStaffId,
+    createdAt: request.createdAt.toISOString(),
+    updatedAt: request.updatedAt.toISOString(),
+    restaurant: {
+      id: request.restaurant.id,
+      name: request.restaurant.name,
+    },
+    table: {
+      id: request.table.id,
+      tableNumber: request.table.tableNumber,
+    },
+    acknowledgedByStaff: request.acknowledgedByStaff
+      ? {
+          id: request.acknowledgedByStaff.id,
+          name: request.acknowledgedByStaff.name,
+          role: request.acknowledgedByStaff.role as StaffRole,
+        }
+      : null,
+    resolvedByStaff: request.resolvedByStaff
+      ? {
+          id: request.resolvedByStaff.id,
+          name: request.resolvedByStaff.name,
+          role: request.resolvedByStaff.role as StaffRole,
+        }
+      : null,
   };
 }

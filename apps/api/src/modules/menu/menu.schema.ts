@@ -83,7 +83,14 @@ export const updateItemAvailabilityBodySchema = z.object({
   isAvailable: z.boolean(),
 });
 
+export const uploadMenuImageBodySchema = z.object({
+  fileName: z.string().trim().min(1).max(180),
+  mimeType: z.enum(['image/webp', 'image/jpeg', 'image/png']),
+  dataBase64: z.string().min(16).max(3_200_000),
+});
+
 export type CreateCategoryBodyInput = z.infer<typeof createCategoryBodySchema>;
 export type UpdateCategoryBodyInput = z.infer<typeof updateCategoryBodySchema>;
 export type CreateItemBodyInput = z.infer<typeof createItemBodySchema>;
 export type UpdateItemBodyInput = z.infer<typeof updateItemBodySchema>;
+export type UploadMenuImageBodyInput = z.infer<typeof uploadMenuImageBodySchema>;

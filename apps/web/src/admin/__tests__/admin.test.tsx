@@ -570,11 +570,11 @@ describe('Milestone 3.4 — Admin Dashboard', () => {
       expect(within(dialog).getByText(/qr-token-initial-01/i)).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Regenerate Token/i }));
-    const confirmButtons = screen.getAllByRole('button', { name: 'Regenerate Token' });
+    fireEvent.click(screen.getByRole('button', { name: /Refresh QR Code/i }));
+    const confirmButtons = screen.getAllByRole('button', { name: 'Refresh QR Code' });
     const confirmRegenerateButton = confirmButtons.at(-1);
     if (!confirmRegenerateButton) {
-      throw new Error('Confirm Regenerate Token button not found');
+      throw new Error('Confirm Refresh QR Code button not found');
     }
     fireEvent.click(confirmRegenerateButton);
 
@@ -837,7 +837,7 @@ describe('Milestone 3.4 — Admin Dashboard', () => {
       expect(screen.getByText('Payment & tax settings saved')).toBeInTheDocument();
     });
 
-    // Navigate to Staff Management via sidebar link and verify honest backend capability notice
+    // Navigate to Staff Management via sidebar link and verify coming-soon notice
     fireEvent.click(screen.getByRole('link', { name: 'Staff' }));
 
     await waitFor(() => {
@@ -845,9 +845,7 @@ describe('Milestone 3.4 — Admin Dashboard', () => {
       expect(
         within(mainRegion).getByRole('heading', { name: 'Staff Management' }),
       ).toBeInTheDocument();
-      expect(
-        within(mainRegion).getByText('Staff CRUD Backend API Not Yet Implemented'),
-      ).toBeInTheDocument();
+      expect(within(mainRegion).getByText('Team Management Coming Soon')).toBeInTheDocument();
       expect(within(mainRegion).getByText('Aarav Mehta')).toBeInTheDocument();
     });
   });
